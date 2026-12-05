@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Idle RPG</title>
+<!-- API de scripting do WorkAdventure (SaaS). Em self-hosted: https://[seu_dominio_front]/iframe_api.js -->
+<script src="https://play.workadventu.re/iframe_api.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body { font: 12px/1.35 Verdana, Geneva, sans-serif; color: #e8e2d0; overflow: hidden; }
+  #panel { height: 100%; display: flex; flex-direction: column; background: #1d1a16; border: 2px solid #5b4a2f; border-radius: 6px; overflow: hidden; }
+  #head { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #2b241b; cursor: pointer; user-select: none; flex: 0 0 auto; }
+  #head .ico { font-size: 22px; }
+  #head .info { flex: 1; min-width: 0; }
+  #head .line { display: flex; justify-content: space-between; white-space: nowrap; }
+  #toggle { color: #b9a77c; font-size: 14px; }
+  .bar { height: 7px; background: #0e0c0a; border: 1px solid #3d3324; border-radius: 3px; overflow: hidden; margin-top: 3px; }
+  .bar > i { display: block; height: 100%; width: 0; }
+  .xp > i { background: #c9a227; } .hp > i { background: #b33a3a; } .mhp > i { background: #6c8f3c; }
+  #body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  body.collapsed #body { display: none; }
+  #tabs { display: flex; flex: 0 0 auto; border-bottom: 1px solid #3d3324; }
+  #tabs button { flex: 1; padding: 5px 0; background: #231e17; color: #b9a77c; border: 0; border-right: 1px solid #3d3324; cursor: pointer; font: inherit; }
+  #tabs button.on { background: #1d1a16; color: #f0d98a; font-weight: bold; }
+  .tab { display: none; flex: 1; overflow-y: auto; padding: 8px; }
+  .tab.on { display: block; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 3px 0; }
+  .muted { color: #9c907a; }
+  .gold { color: #f0d98a; }
+  .mon { text-align: center; margin: 4px 0 6px; }
+  .mon .sprite { font-size: 34px; line-height: 1; }
+  .mon.rest .sprite { filter: grayscale(1); }
+  #log { margin: 6px 0 8px; padding: 5px; height: 78px; overflow: hidden; background: #12100d; border: 1px solid #3d3324; border-radius: 3px; font-size: 11px; color: #b9b09c; }
+  #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button.act { padding: 3px 8px; background: #4a3b22; color: #f3e9c8; border: 1px solid #7a6238; border-radius: 3px; cursor: pointer; font: inherit; white-space: nowrap; }
+  button.act:disabled { opacity: .4; cursor: default; }
+  button.act.sel { background: #6c8f3c; border-color: #8fb552; }
+  h4 { margin: 8px 0 3px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #b9a77c; }
+  h4:first-child { margin-top: 0; }
+  #warn { display: none; padding: 3px 8px; background: #5a2a1a; color: #ffd9c2; font-size: 10px; }
+</style>
+</head>
+<body class="collapsed">
+<div id="panel">
+  <div id="head" title="Clique para abrir/fechar">
+    <span class="ico" id="hIco">⚔️</span>
+    <div class="info">
+      <div class="line"><b id="hName">Aventureiro</b><span>Nv <b id="hLvl">1</b> · <span class="gold" id="hGold">0</span> 🪙</span></div>
+      <div class="bar xp" title="Experiência"><i id="hXp"></i></div>
+      <div class="bar hp" title="Vida"><i id="hHp"></i></div>
+    </div>
+    <span id="toggle">▲</span>
+  </div>
+  <div id="warn"></div>
+  <div id="body">
+    <div id="tabs">
+      <button data-tab="hunt" class="on">Caçada</button>
+      <button data-tab="shop">Loja</button>
+      <button data-tab="near">Por perto</button>
+    </div>
+    <div class="tab on" id="tab-hunt">
+      <div class="mon" id="mon">
+        <div class="sprite" id="mSprite">🐀</div>
+        <div><b id="mName"></b> <span class="muted" id="mArea"></span></div>
+        <div class="bar mhp"><i id="mHp"></i></div>
+      </div>
+      <div class="row"><span>❤️ <span id="sHp"></span></span><span>🧪 <span id="sPot"></span> poções</span></div>
+      <div class="row"><span>🗡️ Espada <b id="sSword"></b></span><span>🛡️ Escudo <b id="sShield"></b></span></div>
+      <div class="row muted"><span id="sXp"></span><span id="sKills"></span></div>
+      <div class="row"><span>⚙️ Modo automático <span class="muted">(compra e avança sozinho)</span></span><button class="act" id="autoBtn"></button></div>
+      <div id="log"></div>
+      <h4>Área de caça</h4>
+      <div id="areas"></div>
+    </div>
+    <div class="tab" id="tab-shop">
+      <h4>Arma</h4><div id="shopWeapon"></div>
+      <h4>Armadura</h4><div id="shopArmor"></div>
+      <h4>Poções</h4><div id="shopPotion"></div>
+    </div>
+    <div class="tab" id="tab-near">
+      <div id="near" class="muted"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Configuração ----------
+  const TICK_MS = 1000;            // 1 turno de combate por segundo
+  const SAVE_EVERY_MS = 15000;     // não persistir a cada turno
+  const OFFLINE_RATE = 0.5;        // progresso offline rende metade
+  const OFFLINE_CAP_TICKS = 14400; // teto do offline: 8h reais a 50%
+  const SAVE_KEY = "idleRpgSave";  // variável privada do jogador
+  const PUB_KEY = "idleRpgPublic"; // variável pública (quem está perto vê)
+  const AUTO_AREA_MARGIN = 2;      // modo automático só avança 2 níveis acima do mínimo da área
+  const AUTO_POTION_STOCK = 10;    // estoque de poções que o modo automático mantém
+  const SIZE = { collapsed: "64px", expanded: "440px" };
+
+  const AREAS = [
+    { area: "Porão da Taverna", name: "Ratazana",        sprite: "🐀", hp: 20,   atk: 4,  xp: 8,   gold: [1, 4],     minLevel: 1 },
+    { area: "Bosque Cinzento",  name: "Lobo cinzento",   sprite: "🐺", hp: 55,   atk: 9,  xp: 22,  gold: [3, 9],     minLevel: 5 },
+    { area: "Cripta Velha",     name: "Esqueleto",       sprite: "💀", hp: 120,  atk: 18, xp: 55,  gold: [8, 20],    minLevel: 10 },
+    { area: "Pântano Turvo",    name: "Lodoso",          sprite: "🐸", hp: 260,  atk: 32, xp: 130, gold: [18, 45],   minLevel: 18 },
+    { area: "Minas Fundas",     name: "Golem de pedra",  sprite: "🗿", hp: 600,  atk: 55, xp: 320, gold: [40, 100],  minLevel: 28 },
+    { area: "Pico Ventoso",     name: "Serpe do pico",   sprite: "🐉", hp: 1400, atk: 95, xp: 800, gold: [100, 250], minLevel: 40 },
+  ];
+  const WEAPONS = [
+    { name: "Porrete",        atk: 0,   cost: 0 },
+    { name: "Espada curta",   atk: 6,   cost: 60 },
+    { name: "Sabre",          atk: 14,  cost: 400 },
+    { name: "Espada longa",   atk: 28,  cost: 2000 },
+    { name: "Lâmina rúnica",  atk: 55,  cost: 10000 },
+    { name: "Lâmina do pico", atk: 100, cost: 50000 },
+  ];
+  const ARMORS = [
+    { name: "Roupa comum",     def: 0,  hp: 0,   cost: 0 },
+    { name: "Couro",           def: 4,  hp: 20,  cost: 80 },
+    { name: "Cota de malha",   def: 10, hp: 60,  cost: 500 },
+    { name: "Placas",          def: 20, hp: 150, cost: 2500 },
+    { name: "Armadura rúnica", def: 38, hp: 350, cost: 12000 },
+    { name: "Couraça do pico", def: 60, hp: 700, cost: 60000 },
+  ];
+
+  // ---------- Estado ----------
+  const fresh = () => ({
+    v: 1, level: 1, xp: 0, hp: 100, gold: 0,
+    sword: 1, swordTries: 0, shield: 1, shieldTries: 0,
+    weapon: 0, armor: 0, potions: 0,
+    area: 0, monHp: 0, rest: 0, deathsInRow: 0, kills: 0,
+    auto: 1, holdLevel: 0, // modo automático ligado por padrão
+    lastSeen: Date.now(),
+  });
+  let s = fresh();
+  let wa = null;            // objeto WA quando rodando dentro do WorkAdventure
+  let playerName = "Aventureiro";
+  let dirtyPublic = true;
+  const logLines = [];
+
+  // ---------- Fórmulas ----------
+  const xpNeed = (lvl) => Math.round(60 * Math.pow(lvl, 2.2));
+  const maxHp = () => 100 + 15 * (s.level - 1) + ARMORS[s.armor].hp;
+  const attack = () => 5 + s.level * 1.5 + WEAPONS[s.weapon].atk + s.sword * 1.2;
+  const defense = () => ARMORS[s.armor].def + s.shield * 0.8;
+  const skillNeed = (lvl) => Math.floor(20 * Math.pow(1.12, lvl));
+  const potionCost = () => 10 + 3 * s.level;
+  const roll = () => 0.6 + Math.random() * 0.4;
+  const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const fmt = (n) => Math.floor(n).toLocaleString("pt-BR");
+
+  function log(msg) { logLines.push(msg); if (logLines.length > 6) logLines.shift(); }
+
+  // ---------- Combate (1 turno) ----------
+  function tick(verbose) {
+    const say = verbose ? log : () => {};
+    if (s.rest > 0) {
+      if (--s.rest === 0) { s.hp = maxHp(); say("Você se recuperou e voltou à caçada."); }
+      return;
+    }
+    const m = AREAS[s.area];
+    if (s.monHp <= 0) s.monHp = m.hp;
+
+    // Herói ataca; skill sobe pelo uso
+    s.monHp -= Math.ceil(attack() * roll());
+    if (++s.swordTries >= skillNeed(s.sword)) { s.swordTries = 0; s.sword++; say(`🗡️ Espada subiu para ${s.sword}!`); }
+
+    if (s.monHp <= 0) {
+      const g = randInt(m.gold[0], m.gold[1]);
+      s.monHp = 0; s.kills++; s.deathsInRow = 0; s.gold += g; s.xp += m.xp;
+      say(`Derrotou ${m.name}: +${m.xp} xp, +${g} 🪙`);
+      while (s.xp >= xpNeed(s.level)) {
+        s.xp -= xpNeed(s.level); s.level++; s.hp = maxHp(); dirtyPublic = true;
+        say(`⭐ Você avançou para o nível ${s.level}!`);
+      }
+      if (s.auto) autoManage(say);
+      return;
+    }
+
+    // Monstro ataca
+    s.hp -= Math.max(1, Math.round(m.atk * roll() - defense() * 0.5));
+    if (++s.shieldTries >= skillNeed(s.shield)) { s.shieldTries = 0; s.shield++; say(`🛡️ Escudo subiu para ${s.shield}!`); }
+
+    if (s.hp > 0 && s.hp < maxHp() * 0.35 && s.potions > 0) {
+      s.potions--; s.hp = Math.min(maxHp(), s.hp + Math.round(maxHp() * 0.4));
+    }
+    if (s.hp <= 0) { die(m, say); return; }
+    s.hp = Math.min(maxHp(), s.hp + Math.ceil(maxHp() * 0.01));
+  }
+
+  function die(m, say) {
+    const xpLoss = Math.min(s.xp, Math.round(xpNeed(s.level) * 0.08));
+    const goldLoss = Math.round(s.gold * 0.05);
+    s.xp -= xpLoss; s.gold -= goldLoss; s.hp = 0; s.monHp = 0; s.rest = 10; s.deathsInRow++;
+    say(`☠️ ${m.name} te derrotou: -${xpLoss} xp, -${goldLoss} 🪙`);
+    // Duas mortes seguidas sem nenhuma vitória: recua para a área anterior
+    if (s.deathsInRow >= 2 && s.area > 0) {
+      s.area--; s.deathsInRow = 0; dirtyPublic = true;
+      s.holdLevel = s.level + 2; // o modo automático só tenta a área de novo 2 níveis depois
+      say(`Recuou para ${AREAS[s.area].area}.`);
+    }
+  }
+
+  // ---------- Modo automático: compra upgrades e avança de área sozinho ----------
+  function autoManage(say) {
+    const nw = WEAPONS[s.weapon + 1];
+    if (nw && s.gold >= nw.cost) { s.gold -= nw.cost; s.weapon++; say(`⚙️ Comprou ${nw.name}.`); }
+    const na = ARMORS[s.armor + 1];
+    if (na && s.gold >= na.cost) { s.gold -= na.cost; s.armor++; say(`⚙️ Comprou ${na.name}.`); }
+    // Poções: repõe o estoque sem gastar mais que 1/5 do gold por unidade, para não travar os upgrades
+    while (s.potions < AUTO_POTION_STOCK && s.gold >= potionCost() * 5) { s.gold -= potionCost(); s.potions++; }
+    const next = AREAS[s.area + 1];
+    if (next && s.level >= Math.max(next.minLevel + AUTO_AREA_MARGIN, s.holdLevel)) {
+      s.area++; s.monHp = 0; s.deathsInRow = 0; dirtyPublic = true;
+      say(`⚙️ Avançou para ${next.area}.`);
+    }
+  }
+
+  function runTicks(n, verbose) { for (let i = 0; i < n; i++) tick(verbose); }
+
+  // ---------- Persistência ----------
+  function sanitize(raw) {
+    const base = fresh();
+    if (!raw || typeof raw !== "object") return base;
+    for (const k of Object.keys(base)) {
+      if (typeof raw[k] === "number" && Number.isFinite(raw[k])) base[k] = raw[k];
+    }
+    base.area = Math.min(Math.max(0, Math.floor(base.area)), AREAS.length - 1);
+    base.weapon = Math.min(Math.max(0, Math.floor(base.weapon)), WEAPONS.length - 1);
+    base.armor = Math.min(Math.max(0, Math.floor(base.armor)), ARMORS.length - 1);
+    base.level = Math.max(1, Math.floor(base.level));
+    return base;
+  }
+
+  async function load() {
+    try {
+      if (wa) return sanitize(wa.player.state[SAVE_KEY]);
+      return sanitize(JSON.parse(localStorage.getItem(SAVE_KEY) || "null"));
+    } catch (e) { console.warn("[idle-rpg] falha ao carregar", e); return fresh(); }
+  }
+
+  async function save() {
+    s.lastSeen = Date.now();
+    try {
+      if (wa) {
+        await wa.player.state.saveVariable(SAVE_KEY, { ...s }, { public: false, persist: true, scope: "world" });
+        if (dirtyPublic) {
+          dirtyPublic = false;
+          await wa.player.state.saveVariable(PUB_KEY, { level: s.level, area: AREAS[s.area].area },
+            { public: true, persist: true, scope: "world" });
+        }
+      } else {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+      }
+    } catch (e) { console.warn("[idle-rpg] falha ao salvar", e); }
+  }
+
+  // ---------- Interface ----------
+  const $ = (id) => document.getElementById(id);
+  const pct = (a, b) => Math.max(0, Math.min(100, (a / b) * 100)) + "%";
+
+  function el(tag, props, ...kids) {
+    const e = Object.assign(document.createElement(tag), props || {});
+    for (const k of kids) e.append(k);
+    return e;
+  }
+
+  function renderHead() {
+    $("hName").textContent = playerName;
+    $("hLvl").textContent = s.level;
+    $("hGold").textContent = fmt(s.gold);
+    $("hXp").style.width = pct(s.xp, xpNeed(s.level));
+    $("hHp").style.width = pct(s.hp, maxHp());
+    $("hIco").textContent = s.rest > 0 ? "💤" : AREAS[s.area].sprite;
+  }
+
+  function renderHunt() {
+    const m = AREAS[s.area];
+    $("mon").classList.toggle("rest", s.rest > 0);
+    $("mSprite").textContent = s.rest > 0 ? "💤" : m.sprite;
+    $("mName").textContent = s.rest > 0 ? `Descansando (${s.rest}s)` : m.name;
+    $("mArea").textContent = "· " + m.area;
+    $("mHp").style.width = s.rest > 0 ? "0%" : pct(s.monHp > 0 ? s.monHp : m.hp, m.hp);
+    $("sHp").textContent = `${fmt(Math.max(0, s.hp))}/${fmt(maxHp())}`;
+    $("sPot").textContent = s.potions;
+    $("sSword").textContent = s.sword;
+    $("sShield").textContent = s.shield;
+    $("sXp").textContent = `XP ${fmt(s.xp)}/${fmt(xpNeed(s.level))}`;
+    $("sKills").textContent = `${fmt(s.kills)} abates`;
+
+    const ab = $("autoBtn");
+    ab.textContent = s.auto ? "Ligado" : "Desligado";
+    ab.classList.toggle("sel", !!s.auto);
+
+    const areas = $("areas"); areas.textContent = "";
+    AREAS.forEach((a, i) => {
+      const locked = s.level < a.minLevel;
+      const b = el("button", { className: "act" + (i === s.area ? " sel" : ""), disabled: locked,
+        textContent: locked ? `🔒 Nv ${a.minLevel}` : (i === s.area ? "Caçando" : "Ir") });
+      b.onclick = () => {
+        s.area = i; s.monHp = 0; s.deathsInRow = 0; dirtyPublic = true; log(`Foi para ${a.area}.`);
+        if (s.auto) { s.auto = 0; log("Modo automático desligado (área escolhida na mão)."); }
+        render(); save();
+      };
+      areas.append(el("div", { className: "row" }, el("span", { textContent: `${a.sprite} ${a.area}` }), b));
+    });
+
+    const lg = $("log"); lg.textContent = "";
+    for (const line of logLines) lg.append(el("div", { textContent: line }));
+  }
+
+  function shopRow(label, cost, onBuy, extra) {
+    const b = el("button", { className: "act", disabled: s.gold < cost, textContent: `${fmt(cost)} 🪙` });
+    b.onclick = () => { if (s.gold < cost) return; s.gold -= cost; onBuy(); render(); save(); };
+    return el("div", { className: "row" }, el("span", { textContent: label }), extra || "", b);
+  }
+
+  function renderShop() {
+    const w = $("shopWeapon"); w.textContent = "";
+    w.append(el("div", { className: "row muted", textContent: `Atual: ${WEAPONS[s.weapon].name} (+${WEAPONS[s.weapon].atk} atq)` }));
+    const nw = WEAPONS[s.weapon + 1];
+    w.append(nw ? shopRow(`${nw.name} (+${nw.atk} atq)`, nw.cost, () => { s.weapon++; log(`Comprou ${nw.name}.`); })
+                : el("div", { className: "muted", textContent: "Melhor arma já equipada." }));
+
+    const a = $("shopArmor"); a.textContent = "";
+    a.append(el("div", { className: "row muted", textContent: `Atual: ${ARMORS[s.armor].name} (+${ARMORS[s.armor].def} def)` }));
+    const na = ARMORS[s.armor + 1];
+    a.append(na ? shopRow(`${na.name} (+${na.def} def, +${na.hp} vida)`, na.cost, () => { s.armor++; log(`Comprou ${na.name}.`); })
+                : el("div", { className: "muted", textContent: "Melhor armadura já equipada." }));
+
+    const p = $("shopPotion"); p.textContent = "";
+    p.append(el("div", { className: "row muted", textContent: `Você tem ${s.potions}. Usadas sozinhas abaixo de 35% de vida.` }));
+    p.append(shopRow("1 poção", potionCost(), () => { s.potions += 1; }));
+    p.append(shopRow("10 poções", potionCost() * 10, () => { s.potions += 10; }));
+  }
+
+  function renderNear() {
+    const box = $("near"); box.textContent = "";
+    if (!wa) { box.textContent = "Disponível só dentro do WorkAdventure."; return; }
+    let any = false;
+    try {
+      for (const p of wa.players.list()) {
+        const pub = p.state[PUB_KEY];
+        if (!pub || typeof pub !== "object") continue;
+        any = true;
+        box.append(el("div", { className: "row" },
+          el("span", { textContent: String(p.name) }),
+          el("span", { textContent: `Nv ${Number(pub.level) || 1} · ${String(pub.area || "")}` })));
+      }
+    } catch (e) { console.warn("[idle-rpg] falha ao listar jogadores", e); }
+    if (!any) box.textContent = "Ninguém jogando por perto. Só aparece quem está no seu campo de visão.";
+  }
+
+  let currentTab = "hunt";
+  function render() {
+    renderHead();
+    if (document.body.classList.contains("collapsed")) return;
+    if (currentTab === "hunt") renderHunt();
+    else if (currentTab === "shop") renderShop();
+    else renderNear();
+  }
+
+  document.querySelectorAll("#tabs button").forEach((b) => {
+    b.onclick = () => {
+      currentTab = b.dataset.tab;
+      document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + currentTab));
+      render();
+    };
+  });
+
+  $("autoBtn").onclick = () => {
+    s.auto = s.auto ? 0 : 1; s.holdLevel = 0;
+    log(s.auto ? "Modo automático ligado." : "Modo automático desligado.");
+    render(); save();
+  };
+
+  $("head").onclick = async () => {
+    const collapsed = document.body.classList.toggle("collapsed");
+    $("toggle").textContent = collapsed ? "▲" : "▼";
+    render();
+    if (!wa) return;
+    try { // redimensiona o próprio iframe do HUD
+      const me = await wa.ui.website.getById(wa.iframeId);
+      if (me) me.size.height = collapsed ? SIZE.collapsed : SIZE.expanded;
+    } catch (e) { console.warn("[idle-rpg] não consegui redimensionar o HUD", e); }
+  };
+
+  // ---------- Inicialização ----------
+  async function initWA() {
+    const inIframe = window.parent !== window;
+    if (!inIframe || typeof WA === "undefined") return null;
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000));
+    await Promise.race([WA.onInit(), timeout]);
+    return WA;
+  }
+
+  async function start() {
+    try { wa = await initWA(); }
+    catch (e) {
+      console.warn("[idle-rpg] API do WorkAdventure indisponível, usando localStorage", e);
+      $("warn").style.display = "block";
+      $("warn").textContent = "Sem conexão com o WorkAdventure: progresso salvo só neste navegador.";
+    }
+    if (wa) {
+      playerName = wa.player.name || playerName;
+      try { await wa.players.configureTracking({ players: true, movement: false }); }
+      catch (e) { console.warn("[idle-rpg] tracking de jogadores indisponível", e); }
+    }
+
+    s = await load();
+
+    // Progresso offline: calculado pelo tempo decorrido, com teto e taxa reduzida
+    const away = Date.now() - s.lastSeen;
+    if (away > 60000) {
+      const before = { level: s.level, gold: s.gold, kills: s.kills };
+      runTicks(Math.min(OFFLINE_CAP_TICKS, Math.floor((away / TICK_MS) * OFFLINE_RATE)), false);
+      const mins = Math.round(away / 60000);
+      const tempo = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, "0")}` : `${mins}min`;
+      log(`Fora por ${tempo}: +${fmt(s.kills - before.kills)} abates, ${s.gold >= before.gold ? "+" : ""}${fmt(s.gold - before.gold)} 🪙` +
+          (s.level > before.level ? `, +${s.level - before.level} nível(is)` : ""));
+    } else {
+      log("Bem-vindo! A caçada roda sozinha enquanto você está no mapa.");
+    }
+
+    // Laço por tempo decorrido: abas em segundo plano atrasam timers, então
+    // contamos quantos turnos são devidos em vez de confiar no intervalo.
+    let lastTick = Date.now();
+    setInterval(() => {
+      const owed = Math.floor((Date.now() - lastTick) / TICK_MS);
+      if (owed <= 0) return;
+      lastTick += owed * TICK_MS;
+      runTicks(Math.min(owed, 3600), owed <= 5);
+      render();
+    }, 250);
+
+    setInterval(save, SAVE_EVERY_MS);
+    window.addEventListener("pagehide", save);
+    render();
+    save();
+  }
+
+  // Exposto só para testes/depuração no console
+  window.__idleRpg = { get state() { return s; }, set state(v) { s = sanitize(v); }, runTicks, xpNeed, AREAS };
+
+  start();
+})();
+</script>
+</body>
+</html>
