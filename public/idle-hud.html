@@ -15,7 +15,14 @@
   #head .ico { font-size: 22px; }
   #head .info { flex: 1; min-width: 0; }
   #head .line { display: flex; justify-content: space-between; white-space: nowrap; }
-  #toggle { color: #b9a77c; font-size: 14px; }
+  #toggle, #mini { color: #b9a77c; font-size: 14px; }
+  #mini { padding: 0 4px; }
+  #mini:hover, #toggle:hover { color: #f0d98a; }
+  #hMini { display: none; font-weight: bold; white-space: nowrap; }
+  /* modo mínimo: só o ícone e o nível */
+  body.mini #body, body.mini .info, body.mini #toggle, body.mini #mini, body.mini #warn { display: none !important; }
+  body.mini #hMini { display: block; }
+  body.mini #head { height: 100%; padding: 4px 6px; gap: 6px; justify-content: center; }
   .bar { height: 7px; background: #0e0c0a; border: 1px solid #3d3324; border-radius: 3px; overflow: hidden; margin-top: 3px; }
   .bar > i { display: block; height: 100%; width: 0; }
   .xp > i { background: #c9a227; } .hp > i { background: #b33a3a; } .mhp > i { background: #6c8f3c; }
@@ -44,14 +51,16 @@
 </head>
 <body class="collapsed">
 <div id="panel">
-  <div id="head" title="Clique para abrir/fechar">
+  <div id="head">
     <span class="ico" id="hIco">⚔️</span>
     <div class="info">
       <div class="line"><b id="hName">Aventureiro</b><span>Nv <b id="hLvl">1</b> · <span class="gold" id="hGold">0</span> 🪙</span></div>
       <div class="bar xp" title="Experiência"><i id="hXp"></i></div>
       <div class="bar hp" title="Vida"><i id="hHp"></i></div>
     </div>
-    <span id="toggle">▲</span>
+    <b id="hMini"></b>
+    <span id="mini" title="Minimizar (só ícone e nível)">—</span>
+    <span id="toggle" title="Abrir/fechar">▲</span>
   </div>
   <div id="warn"></div>
   <div id="body">
@@ -98,7 +107,8 @@
   const PUB_KEY = "idleRpgPublic"; // variável pública (quem está perto vê)
   const AUTO_AREA_MARGIN = 2;      // modo automático só avança 2 níveis acima do mínimo da área
   const AUTO_POTION_STOCK = 10;    // estoque de poções que o modo automático mantém
-  const SIZE = { collapsed: "64px", expanded: "440px" };
+  const UI_KEY = "idleRpgUiMode";  // preferência de tamanho do HUD, só neste navegador
+  const SIZE = { mini: ["92px", "44px"], collapsed: ["320px", "64px"], expanded: ["320px", "440px"] }; // [largura, altura]
 
   const AREAS = [
     { area: "Porão da Taverna", name: "Ratazana",        sprite: "🐀", hp: 20,   atk: 4,  xp: 8,   gold: [1, 4],     minLevel: 1 },
@@ -270,6 +280,7 @@
   function renderHead() {
     $("hName").textContent = playerName;
     $("hLvl").textContent = s.level;
+    $("hMini").textContent = "Nv " + s.level;
     $("hGold").textContent = fmt(s.gold);
     $("hXp").style.width = pct(s.xp, xpNeed(s.level));
     $("hHp").style.width = pct(s.hp, maxHp());
@@ -377,16 +388,24 @@
     render(); save();
   };
 
-  $("head").onclick = async () => {
-    const collapsed = document.body.classList.toggle("collapsed");
-    $("toggle").textContent = collapsed ? "▲" : "▼";
+  // Três tamanhos: "mini" (ícone + nível), "collapsed" (barra) e "expanded" (painel completo)
+  let mode = "collapsed";
+  async function setMode(m) {
+    mode = m;
+    document.body.classList.toggle("mini", m === "mini");
+    document.body.classList.toggle("collapsed", m !== "expanded");
+    $("toggle").textContent = m === "expanded" ? "▼" : "▲";
+    $("head").title = m === "mini" ? "Clique para voltar à barra" : "";
     render();
+    try { localStorage.setItem(UI_KEY, m === "expanded" ? "collapsed" : m); } catch (e) { /* sem storage: tudo bem */ }
     if (!wa) return;
     try { // redimensiona o próprio iframe do HUD
       const me = await wa.ui.website.getById(wa.iframeId);
-      if (me) me.size.height = collapsed ? SIZE.collapsed : SIZE.expanded;
+      if (me) { me.size.width = SIZE[m][0]; me.size.height = SIZE[m][1]; }
     } catch (e) { console.warn("[idle-rpg] não consegui redimensionar o HUD", e); }
-  };
+  }
+  $("mini").onclick = (ev) => { ev.stopPropagation(); setMode("mini"); };
+  $("head").onclick = () => setMode(mode === "mini" ? "collapsed" : mode === "collapsed" ? "expanded" : "collapsed");
 
   // ---------- Inicialização ----------
   async function initWA() {
@@ -411,6 +430,7 @@
     }
 
     s = await load();
+    try { if (localStorage.getItem(UI_KEY) === "mini") setMode("mini"); } catch (e) { /* sem storage */ }
 
     // Progresso offline: calculado pelo tempo decorrido, com teto e taxa reduzida
     const away = Date.now() - s.lastSeen;
