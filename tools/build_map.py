@@ -486,7 +486,7 @@ fill("ground", 17, 11, 17, 12, DIRTS)            # praça -> taverna
 fill("ground", 12, 13, 13, 14, DIRTS)            # praça -> campo de treino
 
 # GUILDA DOS DEVS (norte): 10 estações de trabalho (conversa por proximidade normal, sem zona silenciosa)
-building(6, 1, 19, 7, WOODF, [(12, 7), (13, 7)])
+building(6, 1, 19, 7, WOODF, [(12, 7), (13, 7), (6, 4), (19, 4)])   # porta principal + portas laterais para os jardins
 for x in (7, 9, 11, 14, 16, 18):
     put("furniture", x, 2, "desk_pc"); put("furniture", x, 3, "stool")
 for x in (7, 9, 16, 18):
@@ -513,8 +513,8 @@ meeting(1, 12, "SalaDosMapas")
 building(18, 8, 24, 16, STONEF, [(18, 11), (18, 12)])
 put("furniture", 19, 9, "fireplace")
 for x in (22, 23): put("furniture", x, 9, "barrel")
-for x in (20, 21, 22): put("furniture", x, 10, "counter_coffee" if x == 21 else "counter_mug" if x == 22 else "counter")
-put("furniture", 23, 11, "arcade")
+for x in (21, 22): put("furniture", x, 10, "counter_coffee" if x == 21 else "counter_mug")   # x=20 livre: passagem para trás do balcão
+put("furniture", 23, 10, "arcade")
 for y in (13, 15):
     for x in (20, 22): put("furniture", x, y, "table")
     for x in (19, 21, 23): put("furniture", x, y, "stool")
@@ -531,7 +531,7 @@ put("furniture", 15, 17, "hay"); put("furniture", 9, 14, "sign")
 area("campoDeTreino", 11, 15, 15, 17, {})
 
 # LAGO (sudeste)
-pond = {(x, y) for x in range(20, 23) for y in range(17, 19)}
+pond = {(x, y) for x in range(22, 25) for y in range(17, 19)}   # encostado na borda, sem deixar canto fechado
 for (x, y) in pond:
     m = (1 if (x, y - 1) not in pond else 0) | (2 if (x + 1, y) not in pond else 0) | (4 if (x, y + 1) not in pond else 0) | (8 if (x - 1, y) not in pond else 0)
     put("ground", x, y, f"water{m}")
@@ -575,6 +575,8 @@ for k, c in must.items(): assert c in seen, f"sem acesso: {k}"
 assert all(not solid[y][x] for y in range(H) for x in range(W) if start[y][x]), "spawn bloqueado"
 stools = [(x, y) for y in range(H) for x in range(W) if L["furniture"][y][x] == "stool"]
 assert all(s in seen for s in stools), "banquinho inalcançável"
+isolated = [(x, y) for y in range(H) for x in range(W) if not solid[y][x] and (x, y) not in seen]
+assert not isolated, f"cantos andáveis sem saída (alguém pode ficar preso): {isolated}"
 
 # ---------------------------------------------------------------- .tmj
 lid = 0
