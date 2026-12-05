@@ -485,7 +485,7 @@ fill("ground", 7, 10, 8, 14, DIRTS)              # praça -> salas de reunião
 fill("ground", 17, 11, 17, 12, DIRTS)            # praça -> taverna
 fill("ground", 12, 13, 13, 14, DIRTS)            # praça -> campo de treino
 
-# GUILDA DOS DEVS (norte): 10 estações de trabalho, zona silenciosa
+# GUILDA DOS DEVS (norte): 10 estações de trabalho (conversa por proximidade normal, sem zona silenciosa)
 building(6, 1, 19, 7, WOODF, [(12, 7), (13, 7)])
 for x in (7, 9, 11, 14, 16, 18):
     put("furniture", x, 2, "desk_pc"); put("furniture", x, 3, "stool")
@@ -494,9 +494,8 @@ for x in (7, 9, 16, 18):
 for x in (12, 13): put("furniture", x, 2, "server")           # racks de servidor no fundo
 for x in (9, 10, 15, 16): put("furniture2", x, 1, "wall_screen")
 fill("ground2", 12, 4, 13, 6, "rug")
-area("guildaSilenciosa", 7, 2, 18, 6, {"silent": True})
 
-# SALAS DE REUNIÃO (oeste): duas salas de 6 lugares dividindo uma parede
+# SALAS DE REUNIÃO (oeste): duas salas de 6 lugares dividindo uma parede (interior: x 2..5, y 9..11 e 13..15)
 def meeting(x0, y0, name):
     x1, y1 = x0 + 5, y0 + 4
     building(x0, y0, x1, y1, WOODF, [(x1, y0 + 2)])
@@ -505,8 +504,8 @@ def meeting(x0, y0, name):
     for x in (x0 + 2, x0 + 3): put("furniture2", x, ty, "laptop"); put("furniture2", x, y0, "wall_screen")
     for x in (x0 + 2, x0 + 3): put("furniture", x, ty - 1, "stool"); put("furniture", x, ty + 1, "stool")
     put("furniture", x0 + 1, ty, "stool"); put("furniture", x0 + 4, ty, "stool")
-    area(name, x0 + 1, y0 + 1, x1 - 1, y1 - 1,
-         {"focusable": True, "jitsiRoom": name, "jitsiTrigger": "onaction", "zoom_margin": 1.0})
+    # Sem Jitsi: a sala de reunião nativa do WorkAdventure é criada pelo editor de mapa dentro do
+    # próprio WorkAdventure (propriedade "Meeting room" numa área), não por propriedade do Tiled.
 meeting(1, 8, "SalaDoConselho")
 meeting(1, 12, "SalaDosMapas")
 
